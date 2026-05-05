@@ -1,0 +1,108 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226346
+      name: Templates/Databases
+  templates:
+    - uuid: a7f1e2c1d3b44f1ea001d3a0c0a9b001
+      template: 'PostgreSQL by Zabbix agent (custom)'
+      name: 'PostgreSQL by Zabbix agent (custom)'
+      description: |
+        PostgreSQL template using shell + psql. Read-only role required.
+        Author: Vasilii Zakharov <vasiliiazakharov@gmail.com>
+      groups:
+        - name: Templates/Databases
+      macros:
+        - macro: '{$ZBX.PG.LAG.HIGH}'
+          value: '60'
+          description: 'Replica lag, seconds'
+        - macro: '{$ZBX.PG.HITRATE.LOW}'
+          value: '90'
+          description: 'Cache hit-rate floor, percent'
+        - macro: '{$ZBX.PG.LONG_QUERY.SECS}'
+          value: '300'
+        - macro: '{$ZBX.PG.LONG_QUERY.MAX}'
+          value: '10'
+        - macro: '{$ZBX.PG.IDLE_IN_TX.MAX}'
+          value: '30'
+      items:
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b101
+          name: 'PostgreSQL: ping'
+          key: pgsql.ping
+          delay: 30s
+          value_type: UNSIGNED
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b102
+          name: 'PostgreSQL: connections active'
+          key: pgsql.connections.active
+          delay: 60s
+          value_type: UNSIGNED
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b103
+          name: 'PostgreSQL: connections idle in transaction'
+          key: pgsql.connections.idle_in_transaction
+          delay: 60s
+          value_type: UNSIGNED
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b104
+          name: 'PostgreSQL: deadlocks'
+          key: pgsql.deadlocks
+          delay: 60s
+          value_type: UNSIGNED
+          preprocessing:
+            - type: SIMPLE_CHANGE
+              parameters:
+                - ''
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b105
+          name: 'PostgreSQL: cache hit rate'
+          key: pgsql.cache.hitrate
+          delay: 60s
+          value_type: FLOAT
+          units: '%'
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b106
+          name: 'PostgreSQL: replication lag (seconds)'
+          key: pgsql.replication.lag_seconds
+          delay: 60s
+          value_type: FLOAT
+          units: s
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b107
+          name: 'PostgreSQL: replication lag (bytes)'
+          key: pgsql.replication.lag_bytes
+          delay: 60s
+          value_type: UNSIGNED
+          units: B
+        - uuid: b9f1e2c1d3b44f1ea001d3a0c0a9b108
+          name: 'PostgreSQL: long-running queries'
+          key: 'pgsql.long_running_queries[{$ZBX.PG.LONG_QUERY.SECS}]'
+          delay: 60s
+          value_type: UNSIGNED
+      discovery_rules:
+        - uuid: e9f1e2c1d3b44f1ea001d3a0c0a9e001
+          name: 'Replication slot discovery'
+          key: pgsql.replication.slot.discovery
+          delay: 5m
+          item_prototypes:
+            - uuid: f9f1e2c1d3b44f1ea001d3a0c0a9f001
+              name: 'Slot {#SLOT}: lag bytes'
+              key: 'pgsql.replication.slot.lag[{#SLOT}]'
+              delay: 60s
+              value_type: UNSIGNED
+              units: B
+      triggers:
+        - uuid: c9f1e2c1d3b44f1ea001d3a0c0a9c001
+          expression: 'last(/PostgreSQL by Zabbix agent (custom)/pgsql.ping)=0'
+          name: 'PostgreSQL: ping fails'
+          priority: HIGH
+        - uuid: c9f1e2c1d3b44f1ea001d3a0c0a9c002
+          expression: 'last(/PostgreSQL by Zabbix agent (custom)/pgsql.replication.lag_seconds)>{$ZBX.PG.LAG.HIGH}'
+          name: 'PostgreSQL: replication lag is high'
+          priority: AVERAGE
+        - uuid: c9f1e2c1d3b44f1ea001d3a0c0a9c003
+          expression: 'last(/PostgreSQL by Zabbix agent (custom)/pgsql.cache.hitrate)<{$ZBX.PG.HITRATE.LOW}'
+          name: 'PostgreSQL: cache hit-rate is low'
+          priority: WARNING
+        - uuid: c9f1e2c1d3b44f1ea001d3a0c0a9c004
+          expression: 'last(/PostgreSQL by Zabbix agent (custom)/pgsql.long_running_queries[{$ZBX.PG.LONG_QUERY.SECS}])>{$ZBX.PG.LONG_QUERY.MAX}'
+          name: 'PostgreSQL: too many long-running queries'
+          priority: WARNING
+        - uuid: c9f1e2c1d3b44f1ea001d3a0c0a9c005
+          expression: 'last(/PostgreSQL by Zabbix agent (custom)/pgsql.connections.idle_in_transaction)>{$ZBX.PG.IDLE_IN_TX.MAX}'
+          name: 'PostgreSQL: too many idle-in-transaction sessions'
+          priority: WARNING
